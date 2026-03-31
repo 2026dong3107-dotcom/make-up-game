@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>프리미엄 뷰티 스튜디오 Real</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>ㅁㅊ
+        @import url('https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@300;400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #fff0f3;
+            touch-action: none;
+            user-select: none;
+            transition: background-color 0.5s ease;
+        }
+
+        .canvas-container {
+            position: relative;
+            box-shadow: 0 20px 50px rgba(255, 150, 170, 0.3);
+            border-radius: 30px;
+            overflow: hidden;
+            background-color: white;
+            width: 500px;
+            height: 600px;
+        }
+
+        #makeupCanvas {
+            cursor: crosshair;
+            display: block;
+        }
+
+        .tool-btn {
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+        }
+
+        .tool-btn.active {
+            border-color: #ff4d6d;
+            background-color: #fff0f3;
+            transform: scale(1.05);
+        }
+
+        .color-dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .color-dot.active { border-color: #ff4d6d; transform: scale(1.2); }
+
+        .option-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+            gap: 8px;
+        }
+
+        .option-item {
+            background: white;
+            padding: 8px 4px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+            text-align: center;
+            cursor: pointer;
+            border: 2px solid #f3f4f6;
+            transition: all 0.2s;
+        }
+
+        .option-item.active {
+            border-color: #ff4d6d;
+            background-color: #fff0f3;
+            color: #ff4d6d;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #ffd1dc; border-radius: 10px; }
+
+        input[type="range"] { accent-color: #ff4d6d; }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+
+    <div class="max-w-7xl w-full flex flex-col lg:flex-row gap-6 bg-white/90 backdrop-blur-xl p-6 rounded-[40px] shadow-2xl border border-white">
+        
+        <!-- 왼쪽: 캔버스 영역 -->
+        <div class="flex-1 flex flex-col items-center">
+            <h1 class="text-3xl font-bold text-pink-500 mb-4" style="font-family: 'Nanum Pen Script', cursive;">Beauty Studio Real Edition</h1>
+            
+            <div class="canvas-container relative" id="canvasBox">
+                <canvas id="makeupCanvas"></canvas>
+            </div>
+
+            <div class="mt-6 flex gap-3">
+                <button id="resetBtn" class="px-6 py-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-xl font-bold transition-colors text-sm">초기화</button>
+                <button id="downloadBtn" class="px-6 py-2 bg-gradient-to-r from-pink-400 to-rose-500 text-white rounded-xl font-bold shadow-md transform active:scale-95 transition-all text-sm">저장하기</button>
+            </div>
+        </div>
+
+        <!-- 오른쪽: 컨트롤러 패널 -->
+        <div class="w-full lg:w-[450px] flex flex-col gap-4 overflow-y-auto max-h-[800px] pr-2 custom-scrollbar">
+            
+            <!-- 1. 모델 선택 -->
+            <section class="bg-white/50 p-3 rounded-2xl border border-pink-50">
+                <p class="text-xs font-bold text-pink-600 mb-2 uppercase tracking-wider">👤 모델 선택 (얼굴형)</p>
+                <div class="flex gap-2" id="modelSelect">
+                    <button data-model="model1" class="option-item flex-1 active">계란형</button>
+                    <button data-model="model2" class="option-item flex-1">갸름한형</button>
+                    <button data-model="model3" class="option-item flex-1">둥근형</button>
+                </div>
+            </section>
+
+            <!-- 2. 헤어 스타일 -->
+            <section class="bg-white/50 p-3 rounded-2xl border border-pink-50">
+                <p class="text-xs font-bold text-pink-600 mb-2 uppercase tracking-wider">💇 헤어 스타일</p>
+                <div class="option-grid mb-3" id="hairStyleSelect">
+                    <button data-val="long" class="option-item active">긴생머리</button>
+                    <button data-val="wave" class="option-item">웨이브</button>
+                    <button data-val="short" class="option-item">단발</button>
+                    <button data-val="hime" class="option-item">히메컷</button>
+                    <button data-val="pony" class="option-item">포니테일</button>
+                    <button data-val="bun" class="option-item">올림머리</button>
+                </div>
+                <div id="hairPalette" class="flex gap-1.5 flex-wrap"></div>
+            </section>
+
+            <!-- 3. 이목구비 디테일 -->
+            <section class="bg-white/50 p-3 rounded-2xl border border-pink-50">
+                <p class="text-xs font-bold text-pink-600 mb-2 uppercase tracking-wider">👁️ 눈썹 & 아이라인 & 속눈썹</p>
+                <div class="space-y-3">
+                    <div>
+                        <span class="text-[10px] text-gray-400 block mb-1">눈썹 모양</span>
+                        <div class="flex gap-2" id="eyebrowStyleSelect">
+                            <button data-val="straight" class="option-item flex-1 active">일자형</button>
+                            <button data-val="arched" class="option-item flex-1">아치형</button>
+                            <button data-val="thin" class="option-item flex-1">얇은형</button>
+                        </div>
+                    </div>
+                    <div class="flex gap-4">
+                        <div class="flex-1">
+                            <span class="text-[10px] text-gray-400 block mb-1">아이라인</span>
+                            <div class="flex gap-2" id="eyelineSelect">
+                                <button data-val="basic" class="option-item flex-1 active">기본</button>
+                                <button data-val="cat" class="option-item flex-1">캣츠</button>
+                                <button data-val="puppy" class="option-item flex-1">강아지</button>
+                            </div>
+                        </div>
+                        <div class="flex-1">
+                            <span class="text-[10px] text-gray-400 block mb-1">속눈썹</span>
+                            <div class="flex gap-2" id="lashSelect">
+                                <button data-val="none" class="option-item flex-1 active">없음</button>
+                                <button data-val="natural" class="option-item flex-1">내추럴</button>
+                                <button data-val="bold" class="option-item flex-1">진하게</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. 메이크업 도구 -->
+            <section class="bg-white p-4 rounded-3xl shadow-sm">
+                <p class="text-xs font-bold text-gray-400 mb-3 uppercase">🎨 메이크업 도구</p>
+                <div class="grid grid-cols-5 gap-2 mb-4">
+                    <button data-tool="lipstick" class="tool-btn bg-pink-50 p-2 rounded-xl flex flex-col items-center active">
+                        <span class="text-xl">💄</span>
+                    </button>
+                    <button data-tool="eyeshadow" class="tool-btn bg-pink-50 p-2 rounded-xl flex flex-col items-center">
+                        <span class="text-xl">👁️</span>
+                    </button>
+                    <button data-tool="eyebrow_pen" class="tool-btn bg-pink-50 p-2 rounded-xl flex flex-col items-center">
+                        <span class="text-xl">✏️</span>
+                    </button>
+                    <button data-tool="blusher" class="tool-btn bg-pink-50 p-2 rounded-xl flex flex-col items-center">
+                        <span class="text-xl">😊</span>
+                    </button>
+                    <button data-tool="eraser" class="tool-btn bg-gray-100 p-2 rounded-xl flex flex-col items-center">
+                        <span class="text-xl">🧽</span>
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="flex flex-col gap-1">
+                        <div class="flex justify-between text-[11px] font-bold"><span>브러쉬 크기</span><span id="brushSizeVal">15</span></div>
+                        <input type="range" id="brushSize" min="2" max="80" value="15" class="w-full h-1 bg-pink-100 rounded-lg appearance-none">
+                    </div>
+                    <div class="flex flex-col gap-1">
+                        <div class="flex justify-between text-[11px] font-bold"><span>투명도 (농도)</span><span id="brushAlphaVal">0.4</span></div>
+                        <input type="range" id="brushAlpha" min="0.05" max="1" step="0.05" value="0.4" class="w-full h-1 bg-pink-100 rounded-lg appearance-none">
+                    </div>
+                </div>
+
+                <div id="palette" class="grid grid-cols-10 gap-1.5 mt-4 pt-4 border-t border-gray-100"></div>
+            </section>
+
+            <!-- 5. 렌즈 -->
+            <section class="bg-blue-50 p-3 rounded-2xl border border-blue-100">
+                <p class="text-xs font-bold text-blue-700 mb-2 uppercase">👁️ 컬러 렌즈</p>
+                <div id="lensPalette" class="flex gap-2 flex-wrap"></div>
+            </section>
+
+            <button id="bgChange" class="w-full bg-white py-3 rounded-xl text-xs font-bold text-gray-500 border border-gray-100 hover:bg-gray-50 shadow-sm mb-4">✨ 배경 전환</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('makeupCanvas');
+        const ctx = canvas.getContext('2d');
+        const brushSizeInput = document.getElementById('brushSize');
+        const brushSizeVal = document.getElementById('brushSizeVal');
+        const brushAlphaInput = document.getElementById('brushAlpha');
+        const brushAlphaVal = document.getElementById('brushAlphaVal');
+        
+        let isDrawing = false;
+        let currentTool = 'lipstick';
+        let currentColor = '#ff4d6d';
+        let currentLensColor = '#4a3728';
+        let currentHairColor = '#1a1a1a';
+        let currentModel = 'model1';
+        let currentHairStyle = 'long';
+        let currentEyebrowStyle = 'straight';
+        let currentEyeline = 'basic';
+        let currentLash = 'none';
+        let currentBgIndex = 0;
+
+        const makeupColors = ['#ff4d6d', '#ff8fa3', '#c9184a', '#800f2f', '#ffb3c1', '#fbc4ab', '#ffdab9', '#e5989b', '#4a3728', '#2b1d12', '#000000', '#744700', '#b79ced', '#95d5b2', '#a2d2ff', '#ffd60a', '#ffffff', '#e2e2e2', '#f0e68c', '#cd853f'];
+        const lensColors = ['#4a3728', '#7c90a0', '#5e7461', '#9a7b4f', '#a2d2ff', '#b79ced', '#ffdab9', '#333333'];
+        const hairColors = ['#1a1a1a', '#3d2b1f', '#8b4513', '#d4af37', '#c0c0c0', '#ff69b4', '#4169e1', '#800080', '#ff4500', '#556b2f'];
+        const backgrounds = ['#fff0f3', '#f0f4f8', '#fdfcf0', '#e8f5e9'];
+
+        const drawingCanvas = document.createElement('canvas');
+        const dctx = drawingCanvas.getContext('2d');
+
+        function initCanvas() {
+            canvas.width = 500; canvas.height = 600;
+            drawingCanvas.width = 500; drawingCanvas.height = 600;
+            render();
+        }
+
+        function drawFace() {
+            // 목
+            const neckGrad = ctx.createLinearGradient(185, 450, 315, 450);
+            neckGrad.addColorStop(0, '#f2d0ae');
+            neckGrad.addColorStop(0.5, '#fce2c4');
+            neckGrad.addColorStop(1, '#f2d0ae');
+            ctx.fillStyle = neckGrad;
+            ctx.beginPath();
+            ctx.moveTo(200, 450); ctx.lineTo(300, 450); ctx.lineTo(315, 600); ctx.lineTo(185, 600);
+            ctx.fill();
+
+            // 귀 (Ear) 그리기
+            const drawEar = (x, y, isRight) => {
+                ctx.fillStyle = '#fce2c4';
+                ctx.beginPath();
+                const sign = isRight ? 1 : -1;
+                ctx.ellipse(x, y, 15, 25, (isRight ? 10 : -10) * Math.PI / 180, 0, Math.PI * 2);
+                ctx.fill();
+                // 귀 안쪽 라인
+                ctx.strokeStyle = '#e8c4a0';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(x, y - 5, 8, 0.5 * Math.PI, 1.5 * Math.PI, !isRight);
+                ctx.stroke();
+            };
+            drawEar(135, 300, false);
+            drawEar(365, 300, true);
+
+            // 얼굴형 (모델 선택에 따라 변화)
+            const faceGrad = ctx.createRadialGradient(250, 250, 50, 250, 250, 200);
+            faceGrad.addColorStop(0, '#fff4e8'); // 하이라이트 부분
+            faceGrad.addColorStop(0.8, '#ffead4'); // 메인 색상
+            faceGrad.addColorStop(1, '#f5d6b8'); // 외곽 음영
+
+            ctx.fillStyle = faceGrad;
+            ctx.beginPath();
+            ctx.moveTo(250, 100);
+            if (currentModel === 'model1') { // 계란형
+                ctx.bezierCurveTo(125, 100, 125, 410, 250, 475);
+                ctx.bezierCurveTo(375, 410, 375, 100, 250, 100);
+            } else if (currentModel === 'model2') { // 갸름형 (V라인)
+                ctx.bezierCurveTo(130, 100, 140, 430, 250, 485);
+                ctx.bezierCurveTo(360, 430, 370, 100, 250, 100);
+            } else { // 둥근형
+                ctx.bezierCurveTo(110, 100, 110, 420, 250, 460);
+                ctx.bezierCurveTo(390, 420, 390, 100, 250, 100);
+            }
+            ctx.fill();
+
+            // 콧대 음영
+            ctx.fillStyle = 'rgba(180, 130, 100, 0.15)';
+            ctx.beginPath();
+            ctx.moveTo(240, 260); ctx.lineTo(240, 340); ctx.quadraticCurveTo(250, 350, 260, 340); ctx.lineTo(260, 260);
+            ctx.fill();
+
+            // 눈썹 (스타일 선택)
+            ctx.strokeStyle = '#4a3728';
+            ctx.lineWidth = 2.5;
+            const drawBrows = (x, y, isRight) => {
+                ctx.beginPath();
+                const sign = isRight ? 1 : -1;
+                if (currentEyebrowStyle === 'straight') {
+                    ctx.moveTo(x - 25*sign, y); ctx.lineTo(x + 25*sign, y);
+                } else if (currentEyebrowStyle === 'arched') {
+                    ctx.moveTo(x - 25*sign, y + 2); ctx.quadraticCurveTo(x, y - 12, x + 25*sign, y + 2);
+                } else { // thin
+                    ctx.lineWidth = 1;
+                    ctx.moveTo(x - 25*sign, y + 3); ctx.quadraticCurveTo(x, y - 8, x + 25*sign, y + 5);
+                }
+                ctx.stroke();
+            };
+            drawBrows(185, 235, false); drawBrows(315, 235, true);
+
+            // 눈 & 아이라인 & 속눈썹
+            const drawEye = (x, y, isRight) => {
+                const sign = isRight ? 1 : -1;
+                
+                // 애교살 음영
+                ctx.fillStyle = 'rgba(180, 130, 100, 0.1)';
+                ctx.beginPath(); ctx.ellipse(x, y + 15, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+                // 흰자
+                ctx.fillStyle = 'white'; ctx.beginPath(); ctx.ellipse(x, y, 26, 13, 0, 0, Math.PI * 2); ctx.fill();
+                // 렌즈
+                ctx.fillStyle = currentLensColor; ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill();
+                // 동공
+                ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+                // 하이라이트
+                ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(x - 4, y - 4, 3, 0, Math.PI * 2); ctx.fill();
+                
+                // 아이라인
+                ctx.strokeStyle = '#222'; ctx.lineWidth = 2; ctx.beginPath();
+                ctx.moveTo(x - 28*sign, y - 2);
+                if (currentEyeline === 'basic') {
+                    ctx.quadraticCurveTo(x, y - 18, x + 28*sign, y - 2);
+                } else if (currentEyeline === 'cat') {
+                    ctx.quadraticCurveTo(x, y - 18, x + 28*sign, y - 10);
+                } else { // puppy
+                    ctx.quadraticCurveTo(x, y - 18, x + 28*sign, y + 4);
+                }
+                ctx.stroke();
+
+                // 속눈썹
+                if (currentLash !== 'none') {
+                    ctx.lineWidth = currentLash === 'bold' ? 1.2 : 0.6;
+                    ctx.strokeStyle = '#111';
+                    for (let i = -20; i <= 20; i += 5) {
+                        ctx.beginPath();
+                        ctx.moveTo(x + i*sign, y - 13);
+                        ctx.lineTo(x + (i + 5)*sign, y - 22);
+                        ctx.stroke();
+                    }
+                }
+            };
+            drawEye(185, 265, false); drawEye(315, 265, true);
+
+            // 코끝 디테일
+            ctx.strokeStyle = 'rgba(180, 130, 100, 0.4)'; ctx.lineWidth = 1.5; ctx.beginPath();
+            ctx.moveTo(240, 355); ctx.quadraticCurveTo(250, 368, 260, 355); ctx.stroke();
+            
+            // 입술 볼륨 음영
+            ctx.fillStyle = 'rgba(255, 100, 100, 0.1)';
+            ctx.beginPath();
+            ctx.moveTo(215, 420); ctx.quadraticCurveTo(250, 445, 285, 420); ctx.quadraticCurveTo(250, 410, 215, 420);
+            ctx.fill();
+        }
+
+        function drawHair() {
+            ctx.fillStyle = currentHairColor;
+            ctx.beginPath();
+            switch(currentHairStyle) {
+                case 'long':
+                    ctx.moveTo(110, 300); ctx.quadraticCurveTo(80, 40, 250, 40); ctx.quadraticCurveTo(420, 40, 390, 300);
+                    ctx.lineTo(430, 600); ctx.lineTo(70, 600); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(110, 250); ctx.bezierCurveTo(140, 50, 360, 50, 390, 250); ctx.quadraticCurveTo(250, 130, 110, 250);
+                    break;
+                case 'wave':
+                    ctx.moveTo(100, 300); ctx.quadraticCurveTo(80, 30, 250, 30); ctx.quadraticCurveTo(420, 30, 400, 300);
+                    for(let i=300; i<600; i+=40) { ctx.bezierCurveTo(450, i+20, 350, i+20, 400, i+40); }
+                    ctx.lineTo(100, 600);
+                    for(let i=600; i>300; i-=40) { ctx.bezierCurveTo(50, i-20, 150, i-20, 100, i-40); }
+                    ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(100, 230); ctx.quadraticCurveTo(250, 50, 400, 230); ctx.quadraticCurveTo(250, 180, 100, 230);
+                    break;
+                case 'short':
+                    ctx.moveTo(120, 240); ctx.quadraticCurveTo(80, 50, 250, 50); ctx.quadraticCurveTo(420, 50, 380, 240);
+                    ctx.lineTo(395, 400); ctx.quadraticCurveTo(250, 430, 105, 400);
+                    break;
+                case 'hime':
+                    ctx.moveTo(110, 300); ctx.quadraticCurveTo(80, 40, 250, 40); ctx.quadraticCurveTo(420, 40, 390, 300);
+                    ctx.lineTo(440, 600); ctx.lineTo(60, 600); ctx.fill();
+                    ctx.fillStyle = currentHairColor;
+                    ctx.fillRect(110, 100, 35, 230); ctx.fillRect(355, 100, 35, 230);
+                    ctx.fillRect(145, 65, 210, 100);
+                    break;
+                case 'pony':
+                    ctx.moveTo(120, 240); ctx.quadraticCurveTo(100, 60, 250, 60); ctx.quadraticCurveTo(400, 60, 380, 240); ctx.fill();
+                    ctx.beginPath(); ctx.arc(390, 150, 35, 0, Math.PI*2); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(390, 150); ctx.bezierCurveTo(480, 150, 480, 450, 420, 580); ctx.lineTo(380, 580); ctx.quadraticCurveTo(420, 300, 390, 150);
+                    break;
+                case 'bun':
+                    ctx.moveTo(120, 240); ctx.quadraticCurveTo(100, 60, 250, 60); ctx.quadraticCurveTo(400, 60, 380, 240); ctx.fill();
+                    ctx.beginPath(); ctx.arc(250, 45, 55, 0, Math.PI*2); ctx.fill();
+                    break;
+            }
+            ctx.fill();
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // 머리카락 뒷부분 (귀 뒤로 가는 스타일 대비)
+            if (currentHairStyle === 'long' || currentHairStyle === 'wave' || currentHairStyle === 'hime') {
+                drawHair();
+            }
+            drawFace();
+            // 머리카락 앞부분 (얼굴 덮는 스타일)
+            if (currentHairStyle !== 'long' && currentHairStyle !== 'wave' && currentHairStyle !== 'hime') {
+                drawHair();
+            }
+            ctx.drawImage(drawingCanvas, 0, 0);
+        }
+
+        function createPalettes() {
+            const createDots = (containerId, colors, onClick) => {
+                const container = document.getElementById(containerId);
+                colors.forEach(color => {
+                    const dot = document.createElement('div');
+                    dot.className = 'color-dot';
+                    dot.style.backgroundColor = color;
+                    if(containerId === 'lensPalette') dot.style.background = `radial-gradient(circle, #222 20%, ${color} 80%)`;
+                    dot.onclick = () => {
+                        container.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+                        dot.classList.add('active');
+                        onClick(color);
+                    };
+                    container.appendChild(dot);
+                });
+            };
+
+            createDots('palette', makeupColors, (c) => currentColor = c);
+            createDots('hairPalette', hairColors, (c) => { currentHairColor = c; render(); });
+            createDots('lensPalette', lensColors, (c) => { currentLensColor = c; render(); });
+        }
+
+        function setupSelectors() {
+            const bindSelector = (id, callback) => {
+                document.getElementById(id).addEventListener('click', (e) => {
+                    if (e.target.dataset.val || e.target.dataset.model) {
+                        document.querySelectorAll(`#${id} .option-item`).forEach(btn => btn.classList.remove('active'));
+                        e.target.classList.add('active');
+                        callback(e.target.dataset.val || e.target.dataset.model);
+                    }
+                });
+            };
+
+            bindSelector('modelSelect', (v) => { currentModel = v; render(); });
+            bindSelector('hairStyleSelect', (v) => { currentHairStyle = v; render(); });
+            bindSelector('eyebrowStyleSelect', (v) => { currentEyebrowStyle = v; render(); });
+            bindSelector('eyelineSelect', (v) => { currentEyeline = v; render(); });
+            bindSelector('lashSelect', (v) => { currentLash = v; render(); });
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
+            const y = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
+
+            dctx.lineWidth = brushSizeInput.value;
+            dctx.lineCap = 'round';
+            dctx.lineJoin = 'round';
+            dctx.strokeStyle = currentColor;
+            
+            if (currentTool === 'eraser') {
+                dctx.globalCompositeOperation = 'destination-out';
+                dctx.globalAlpha = 1.0;
+            } else {
+                dctx.globalCompositeOperation = 'source-over';
+                dctx.globalAlpha = brushAlphaInput.value;
+                if(currentTool === 'eyebrow_pen') dctx.lineWidth = brushSizeInput.value / 4;
+            }
+
+            dctx.lineTo(x, y);
+            dctx.stroke();
+            dctx.beginPath();
+            dctx.moveTo(x, y);
+            render();
+        }
+
+        canvas.addEventListener('mousedown', (e) => { isDrawing = true; draw(e); });
+        canvas.addEventListener('mousemove', draw);
+        window.addEventListener('mouseup', () => { isDrawing = false; dctx.beginPath(); dctx.globalAlpha = 1; });
+        canvas.addEventListener('touchstart', (e) => { e.preventDefault(); isDrawing = true; draw(e); });
+        canvas.addEventListener('touchmove', (e) => { e.preventDefault(); draw(e); });
+        canvas.addEventListener('touchend', () => { isDrawing = false; dctx.beginPath(); });
+
+        document.querySelectorAll('[data-tool]').forEach(btn => {
+            btn.onclick = () => {
+                document.querySelectorAll('[data-tool]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentTool = btn.dataset.tool;
+            };
+        });
+
+        brushSizeInput.oninput = () => brushSizeVal.innerText = brushSizeInput.value;
+        brushAlphaInput.oninput = () => brushAlphaVal.innerText = brushAlphaInput.value;
+        document.getElementById('resetBtn').onclick = () => { if(confirm("초기화할까요?")) { dctx.clearRect(0, 0, 500, 600); render(); } };
+        document.getElementById('bgChange').onclick = () => { currentBgIndex = (currentBgIndex + 1) % backgrounds.length; document.body.style.backgroundColor = backgrounds[currentBgIndex]; };
+        document.getElementById('downloadBtn').onclick = () => { const a = document.createElement('a'); a.download = 'makeup_real.png'; a.href = canvas.toDataURL(); a.click(); };
+
+        window.onload = () => { initCanvas(); createPalettes(); setupSelectors(); };
+    </script>
+</body>
+</html>
